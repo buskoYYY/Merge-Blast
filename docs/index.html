@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge Blast — дизайн-записка</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #1c1842; --bg2: #3a2a7a; --panel: #2d2766; --panel-dark: #1a1545;
+    --text: #fff; --dim: #b9b3ee; --gold: #ffc83d; --red: #ff4d6a; --green: #3ddc84;
+    --b2: #3dc6f2; --b4: #4fd66b; --b8: #ffc93c; --b16: #ff8a3d; --b32: #ff4f6d; --b64: #b455f5;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: #0f0c26; }
+  body {
+    font-family: "Rubik", system-ui, sans-serif; color: var(--text);
+    font-size: 12px; line-height: 1.36;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .page {
+    width: 210mm; min-height: 297mm; margin: 24px auto; padding: 9mm 11mm 8mm;
+    background: radial-gradient(120% 60% at 50% 0%, #2a2160 0%, var(--bg) 55%) , var(--bg);
+    border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    position: relative; overflow: hidden;
+  }
+  .page::after {
+    content: ""; position: absolute; inset: auto 0 0 0; height: 40%;
+    background: linear-gradient(180deg, transparent, rgba(58,42,122,.55)); pointer-events: none;
+  }
+  .page > * { position: relative; z-index: 1; }
+
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 9px; }
+  .logo { display: flex; gap: 4px; }
+  h1 { font-weight: 900; font-size: 34px; letter-spacing: .5px; line-height: 1; }
+  h1 span { color: var(--b16); }
+  .sub { color: var(--dim); font-size: 12px; margin-top: 4px; }
+  .tag { margin-left: auto; text-align: right; color: var(--dim); font-size: 11px; line-height: 1.5; }
+  .tag b { color: var(--gold); font-weight: 700; }
+
+  .ball {
+    --c: var(--b8); --s: 30px;
+    width: var(--s); height: var(--s); border-radius: 50%; flex: none;
+    display: inline-grid; place-items: center;
+    background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.45) 0 12%, transparent 13%), var(--c);
+    box-shadow: inset 0 0 0 calc(var(--s) * .07) rgba(0,0,0,.28), 0 3px 0 rgba(0,0,0,.25);
+    font-weight: 900; font-size: calc(var(--s) * .4); color: #fff;
+    text-shadow: 0 1px 0 rgba(0,0,0,.35);
+  }
+  .b4 { --c: var(--b4); } .b8 { --c: var(--b8); } .b16 { --c: var(--b16); } .b32 { --c: var(--b32); }
+  .gold { --c: var(--gold); color: #7a4a00; text-shadow: none; box-shadow: inset 0 0 0 3px #d98a00, 0 0 14px rgba(255,200,61,.7); }
+
+  .rule {
+    display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center;
+    background: var(--panel); border-radius: 14px; padding: 12px 16px; margin-bottom: 10px;
+    box-shadow: 0 5px 0 var(--panel-dark);
+  }
+  .rule p { font-size: 14px; font-weight: 500; line-height: 1.33; }
+  .rule p b { color: var(--gold); }
+  .diagram { display: grid; gap: 6px; }
+  .row { display: flex; align-items: center; gap: 6px; font-weight: 900; color: var(--dim); font-size: 16px; }
+  .row small { font-weight: 500; font-size: 10.5px; margin-left: 6px; width: 96px; line-height: 1.2; }
+  .row.bad { color: var(--red); }
+
+  .grid { display: grid; grid-template-columns: 1.08fr 1fr; gap: 10px; }
+  section {
+    background: rgba(45,39,102,.72); border-radius: 14px; padding: 9px 12px 10px;
+    box-shadow: 0 4px 0 rgba(26,21,69,.9);
+  }
+  .col { display: grid; gap: 10px; align-content: start; }
+  h2 { font-size: 13.5px; font-weight: 900; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  h2 i { font-style: normal; display: inline-grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: var(--green); color: #0f3b22; font-size: 12px; }
+  ul { list-style: none; display: grid; gap: 4px; }
+  li { padding-left: 13px; position: relative; }
+  li::before { content: ""; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--b16); }
+  li b { color: #fff; font-weight: 700; }
+  .dim { color: var(--dim); }
+  .no li::before { background: var(--red); }
+  .add li::before { background: var(--b2); }
+  .check li::before { background: var(--green); }
+  .hook { font-size: 12.6px; }
+  .hook q { display: block; margin-top: 6px; font-weight: 900; color: var(--gold); font-size: 14px; quotes: "«" "»"; }
+  .red { color: var(--red); font-weight: 700; }
+  h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--dim); margin: 6px 0 4px; }
+
+  footer {
+    margin-top: 10px; display: flex; gap: 14px; align-items: center;
+    background: var(--panel-dark); border-radius: 12px; padding: 8px 13px; font-size: 11.5px; color: var(--dim);
+  }
+  footer b { color: var(--gold); }
+  footer .time { font-weight: 900; font-size: 18px; color: #fff; white-space: nowrap; }
+
+  @media screen and (max-width: 820px) {
+    .page { width: auto; min-height: 0; margin: 0; border-radius: 0; padding: 18px 14px; }
+    .grid, .rule { grid-template-columns: 1fr; }
+    header { flex-wrap: wrap; }
+    .tag { margin-left: 0; text-align: left; }
+  }
+  @media print {
+    @page { size: A4; margin: 0; }
+    html { background: none; }
+    .page { margin: 0; border-radius: 0; box-shadow: none; height: 297mm; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <div class="logo"><span class="ball b16" style="--s:44px">16</span></div>
+    <div>
+      <h1>MERGE <span>BLAST</span></h1>
+      <div class="sub">Дизайн-записка · тестовое задание Unity · BallBlast × 2048</div>
+    </div>
+    <div class="tag">Android, портрет<br>сессия <b>60–110 с</b></div>
+  </header>
+
+  <div class="rule">
+    <p><b>Правило игры.</b> Выстрел раскалывает шар пополам (16 → 8 + 8), а одинаковые шары при касании снова сливаются (8 + 8 → 16), поэтому половинки надо добить раньше, чем они встретятся.</p>
+    <div class="diagram">
+      <div class="row"><span class="ball b16">16</span>→<span class="ball b8">8</span><span class="ball b8">8</span><small>выстрел<br>делит шар</small></div>
+      <div class="row bad"><span class="ball b8">8</span>+<span class="ball b8">8</span>→<span class="ball b16">16</span><small>не успел —<br>слились!</small></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section>
+      <h2><i>2</i>Ключевые решения</h2>
+      <ul>
+        <li><b>Слияние работает против игрока.</b> Деление из BallBlast и слияние из 2048 — одна механика, только в разные стороны. Игрок уменьшает числа на шарах, как бы прокручивая 2048 назад, а поле пытается собрать шар обратно. Если игрок допустил слияние половинок, он видит это сразу и думает «я не успел», а не «игра нечестная». Отсюда желание переиграть.</li>
+        <li><b>Число на шаре — это ранг, а не HP.</b> Оставшееся HP показывает кольцо вокруг шара, а число остаётся степенью двойки. Так логика 2048 сохраняется, и правило «8 + 8 = 16» понятно без туториала. Каждое слияние подписано прямо на поле.</li>
+        <li><b>Твист — золотой джокер</b> <span class="ball gold" style="--s:18px;vertical-align:-4px">4</span>. Сливается с шаром любого ранга: шар становится на ранг больше, но золотым, и всё, что из него выбьешь, даёт ×3 монет. Ставка: сбить джокера сразу (безопасно) или дать ему коснуться большого шара ради монет.</li>
+        <li><b>Звёзды за чистую игру и мета без наказания.</b> Три звезды — бой без слияний; звезда в HUD гаснет в момент слияния. Монеты сохраняются и при поражении, поэтому первый апгрейд покупается после одного-двух боёв. «Ещё раз» — один тап до нового боя, «Прокачка» → «В бой» — два.</li>
+        <li><b>Первая волна — витрина механики.</b> Она намеренно быстрая и насыщенная: на 4-й секунде два шара «4» летят навстречу и сливаются в «8» с замедлением и надписью «СЛИЯНИЕ!», дальше — джокер и угроза «8 + 8». За минуту игрок видит всю механику. Сложность растёт со второй волны (шары 32 и больше), там уже нужны апгрейды.</li>
+      </ul>
+    </section>
+
+    <div class="col">
+      <section class="no">
+        <h2><i>3</i>Пробовали и отказались</h2>
+        <ul>
+          <li><b>Слияние по тапу:</b> нужна вторая рука, а она мешает управлять пушкой.</li>
+          <li><b>Слияние в пользу игрока</b> («сливай, чтобы взорвать»): поле само упрощается, к концу волны напряжение падает, а должно расти.</li>
+          <li><b>Число как HP:</b> числа перестают быть степенями двойки — от 2048 ничего не остаётся.</li>
+          <li><b>Плотная первая волна с шарами 32:</b> на тесте её не прошли ни разу. Теперь в ней только 4, 8 и 16, а пока поле переполнено, новые шары не вылетают.</li>
+          <li><b>Симметричное деление:</b> половинки почти не встречались, слияний на тесте не было. Теперь половинка у ближней стены быстрая — отскакивает и догоняет вторую за ~2 с.</li>
+        </ul>
+      </section>
+
+      <section class="hook">
+        <h2><i>4</i>Первые 30 секунд ролика</h2>
+        Игрок раскалывает 64 на 32 + 32 и не успевает добить. Половинки встречаются — «БУМ», <span class="red">«32 + 32 = 64!»</span>, и 64 снова летит на пушку. Её касается золотой джокер — золотая 128, игрок раскалывает её, экран засыпает монетами.
+        <q>Не дай им встретиться</q>
+      </section>
+    </div>
+  </div>
+
+  <section style="margin-top:10px">
+    <h2><i>5</i>Второй день и как проверить</h2>
+    <div class="grid" style="gap:14px">
+      <div>
+        <h3>Добавить</h3>
+        <ul class="add">
+          <li>стрелку-предупреждение сбоку перед появлением шара;</li>
+          <li>шар-бомбу: при раскалывании уничтожает все шары своего ранга;</li>
+          <li>вторую пушку в мете с веерным выстрелом;</li>
+          <li>бесплатный арт (Kenney) и музыку.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Проверить: 5–8 человек, телефон, без объяснений</h3>
+        <ul class="check">
+          <li>понимают ли правило за 20 с («почему шар вырос?»);</li>
+          <li>как часто после первого боя жмут «Ещё раз» и «Прокачка»;</li>
+          <li>смерти после слияния против «не успел» — если слияния не убивают, механику усиливаем;</li>
+          <li>длительность боя 60–110 с, первую волну проходят больше половины.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span class="time">4 часа</span>
+    <span>Готовых ассетов нет: спрайты, звуки и анимации генерируются кодом, шрифт встроенный в Unity. Код, процедурную графику и звук, а также черновик записки помогал делать AI — <b>Cursor</b> с моделью <b>Claude</b>.</span>
+  </footer>
+</main>
+</body>
+</html>
