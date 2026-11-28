@@ -29,12 +29,13 @@ namespace MergeBlast
 
         public static int Cost(Upgrade u)
         {
-            float baseCost = u switch { Upgrade.FireRate => 30f, Upgrade.Damage => 40f, _ => 35f };
+            // First upgrade is reachable after ~1 lost fight (~20–25 coins).
+            float baseCost = u switch { Upgrade.FireRate => 20f, Upgrade.Damage => 25f, _ => 20f };
             return Mathf.RoundToInt(baseCost * Mathf.Pow(1.45f, Level(u)) / 5f) * 5;
         }
 
-        public static float FireRate(int lvl) => 9f + 1.5f * lvl;
-        public static float Damage(int lvl) => 1f + 0.3f * lvl;
+        public static float FireRate(int lvl) => 11f + 1.5f * lvl;
+        public static float Damage(int lvl) => 1.35f + 0.35f * lvl;
         public static float Income(int lvl) => 1f + 0.25f * lvl;
 
         public static float FireRate() => FireRate(Level(Upgrade.FireRate));

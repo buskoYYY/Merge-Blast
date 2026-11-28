@@ -12,6 +12,11 @@
 /[Uu]ser[Ss]ettings/
 *.log
 
+# Android signing secrets and Burst debug output from local builds
+/key/
+*.keystore
+*_BurstDebugInformation_DoNotShip/
+
 # MemoryCaptures can get excessive in size.
 # They also could contain extremely sensitive data
 /[Mm]emoryCaptures/

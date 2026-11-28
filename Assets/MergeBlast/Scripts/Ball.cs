@@ -98,7 +98,8 @@ namespace MergeBlast
             Golden = golden;
             Joker = joker;
             R = Radius(rank);
-            MaxHp = Hp = (0.6f + 0.45f * Value) * hpMul;
+            // Tuned so base DPS (~11×1.35) clears an 8 in ~0.25s and a 16 in ~0.5s.
+            MaxHp = Hp = (0.45f + 0.3f * Value) * hpMul;
             Dead = false;
             NoMerge = 0f;
             Flash = Punch = Squash = 0f;

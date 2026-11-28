@@ -13,10 +13,10 @@ namespace MergeBlast
     {
         // ---- Tuning ---------------------------------------------------------
         const float FieldHalfW = 4.5f;
-        const float Gravity = 13f;
-        const float BulletSpeed = 26f;
-        const float SplitImmunity = 0.55f;
-        const float MergeImmunity = 0.3f;
+        const float Gravity = 19f;
+        const float BulletSpeed = 28f;
+        const float SplitImmunity = 0.45f;
+        const float MergeImmunity = 0.35f;
         const float JokerCoinMul = 3f;
 
         struct Spawn
@@ -24,7 +24,9 @@ namespace MergeBlast
             public float T;
             public int Rank;
             public bool Joker;
-            public Spawn(float t, int rank, bool joker = false) { T = t; Rank = rank; Joker = joker; }
+            /// <summary>Pair of equal balls from both sides on a collision course — a guaranteed merge showcase.</summary>
+            public bool Twin;
+            public Spawn(float t, int rank, bool joker = false, bool twin = false) { T = t; Rank = rank; Joker = joker; Twin = twin; }
         }
 
         class Bullet { public Transform T; public Vector2 Pos; public bool Alive; }
@@ -250,7 +252,7 @@ namespace MergeBlast
             ClearField();
             CurrentWave = Meta.Wave;
             _wave = BuildWave(CurrentWave);
-            _hpMul = 1f + 0.12f * CurrentWave;
+            _hpMul = 1f + 0.08f * CurrentWave;
             _spawnIndex = 0;
             _time = 0f;
             _totalValue = 0f;
@@ -284,22 +286,41 @@ namespace MergeBlast
 
         static List<Spawn> BuildWave(int w)
         {
+            // Wave 0 is an easy, fast tutorial: max rank 4 (16), and the merge is shown early, on harmless 4s.
+            if (w <= 0)
+            {
+                return new List<Spawn>
+                {
+                    new(1.0f, 2),                       // warm-up 4
+                    new(4.0f, 2, twin: true),           // 4 + 4 collide mid-air → 8: merge showcase
+                    new(9.0f, 3),
+                    new(13f, 2, true),                  // first joker
+                    new(17f, 4),                        // first 16, alone
+                    new(23f, 3, twin: true),            // 8 + 8 threat, now player knows the rule
+                    new(29f, 3),
+                    new(33f, 2, true),
+                    new(37f, 4),
+                    new(43f, 3), new(44f, 2),
+                };
+            }
+
             int up = Mathf.Min(w / 2, 3);
             var list = new List<Spawn>
             {
-                new(1.2f, 3),
-                new(6f, 4),
-                new(13f, 3), new(14.2f, 3),       // twin 8s: teaches the merge threat
-                new(21f, 2, true),                // first joker
-                new(26f, 4 + (up > 0 ? 1 : 0)),
-                new(34f, 5),
-                new(43f, 3), new(44f, 3),
-                new(50f, 2, true),
-                new(55f, 5 + (up > 1 ? 1 : 0)),
-                new(63f, 4), new(64.5f, 4),
+                new(1.0f, 3),
+                new(5f, 4),
+                new(10f, 3, twin: true),
+                new(15f, 2, true),
+                new(20f, 4 + (up > 0 ? 1 : 0)),
+                new(26f, 4),
+                new(31f, 3, twin: true),
+                new(36f, 2, true),
+                new(41f, 5),                            // first 32 appears from wave 1
+                new(47f, 4),
             };
-            if (w >= 1) list.Add(new Spawn(70f, 5 + up));
-            if (w >= 3) list.Add(new Spawn(74f, 6));
+            if (w >= 2) list.Add(new Spawn(52f, 5 + up));
+            if (w >= 3) list.Add(new Spawn(55f, 4, twin: true));
+            if (w >= 4) list.Add(new Spawn(58f, 6));
             return list;
         }
 
@@ -428,27 +449,51 @@ namespace MergeBlast
 
         void UpdateSpawns(float dt)
         {
-            _time += dt;
             if (_spawnIndex >= _wave.Count) return;
 
+            // Don't pile on while the field is already busy — stretches the wave for struggling players.
+            int maxBalls = CurrentWave == 0 ? 4 : 5;
+            float mass = 0f;
+            for (int i = 0; i < _balls.Count; i++) mass += _balls[i].Value;
+            float maxMass = CurrentWave == 0 ? 28f : 44f;
+            bool crowded = _balls.Count >= maxBalls || mass >= maxMass;
+
+            if (!crowded || _balls.Count == 0) _time += dt;
+
             // Keep the pace: if the field is clear, pull the next spawn forward.
-            if (_balls.Count == 0 && _wave[_spawnIndex].T - _time > 1.2f) _time = _wave[_spawnIndex].T - 1.2f;
+            if (_balls.Count == 0 && _wave[_spawnIndex].T - _time > 1.0f) _time = _wave[_spawnIndex].T - 1.0f;
+
+            if (crowded && _balls.Count > 0) return;
 
             while (_spawnIndex < _wave.Count && _wave[_spawnIndex].T <= _time)
             {
                 var s = _wave[_spawnIndex++];
                 int side = Random.value < 0.5f ? -1 : 1;
                 float r = Ball.Radius(s.Rank);
+                if (s.Twin)
+                {
+                    // Mirrored pair, same height and speed: they meet exactly at the centre in ~1.5 s.
+                    float y = _topY - r - 0.4f;
+                    for (int k = -1; k <= 1; k += 2)
+                    {
+                        var t = CreateBall(s.Rank, false, false, new Vector2(k * (FieldHalfW + r), y), new Vector2(-k * 3.2f, 0f));
+                        t.Entered = false;
+                        t.Appear = 1f;
+                    }
+                    break;
+                }
                 var b = CreateBall(s.Rank, s.Joker, s.Joker,
                     new Vector2(side * (FieldHalfW + r), _topY - r - Random.Range(0.3f, 2.2f)),
                     new Vector2(-side * HorizontalSpeed(s.Rank), 1.5f));
                 b.Entered = false;
                 b.Appear = 1f;
                 if (s.Joker) SpawnFloater(new Vector2(-side * 1.2f, _topY - 2.5f), "ЗОЛОТОЙ ДЖОКЕР!", Art.Gold, 1.1f);
+                // One spawn per frame so crowded check can catch up after twins.
+                break;
             }
         }
 
-        static float HorizontalSpeed(int rank) => Mathf.Max(1.1f, 2.1f - 0.12f * rank);
+        static float HorizontalSpeed(int rank) => Mathf.Max(1.2f, 2.3f - 0.12f * rank);
 
         Ball CreateBall(int rank, bool golden, bool joker, Vector2 pos, Vector2 vel)
         {
@@ -502,8 +547,10 @@ namespace MergeBlast
 
         float BounceSpeed(Ball b)
         {
-            float h = 3.4f + 0.55f * b.Rank;
-            h = Mathf.Min(h, _topY - _floorY - 2f * b.R - 0.3f);
+            // Apex as a fraction of the play field so tall phones get tall arcs too: 2 → ~55%, 16 → ~73%.
+            float field = _topY - _floorY;
+            float h = field * (0.49f + 0.06f * b.Rank);
+            h = Mathf.Min(h, field - 2f * b.R - 0.3f);
             return Mathf.Sqrt(2f * Gravity * h);
         }
 
@@ -568,13 +615,16 @@ namespace MergeBlast
                 Sfx.Play(Sfx.Split, 0.6f, Mathf.Lerp(1.3f, 0.7f, b.Rank / 7f));
                 _shake = Mathf.Max(_shake, 0.12f + 0.04f * b.Rank);
                 if (b.Rank >= 4) _hitstop = 0.035f;
-                float vx = Mathf.Max(Mathf.Abs(b.Vel.x), HorizontalSpeed(b.Rank - 1));
+                // Boomerang split: the half heading to the nearer wall is fast, bounces back and
+                // catches its slow twin in ~2 s — the merge threat arises naturally from every split.
                 float hr = Ball.Radius(b.Rank - 1);
+                int toWall = b.Pos.x >= 0f ? 1 : -1;
                 for (int s = -1; s <= 1; s += 2)
                 {
+                    bool fast = s == toWall;
                     var h = CreateBall(b.Rank - 1, b.Golden, false,
                         new Vector2(Mathf.Clamp(b.Pos.x + s * hr * 0.6f, -FieldHalfW + hr, FieldHalfW - hr), b.Pos.y),
-                        new Vector2(s * vx, 6.5f));
+                        new Vector2(s * (fast ? 3.0f : 0.7f), fast ? 8f : 9.5f));
                     h.NoMerge = SplitImmunity;
                     h.Appear = 0.4f;
                 }
@@ -620,7 +670,9 @@ namespace MergeBlast
             a.Destroy();
             b.Destroy();
 
-            var m = CreateBall(rank, golden, false, pos, new Vector2(vx, 7.5f));
+            int va = a.Value, vb = b.Value;
+            bool firstMerge = Merges == 0;
+            var m = CreateBall(rank, golden, false, pos, new Vector2(vx, 9f));
             m.NoMerge = MergeImmunity;
             m.Appear = 0.3f;
             m.Punch = 1f;
@@ -634,7 +686,13 @@ namespace MergeBlast
             _hitstop = 0.06f;
             Sfx.Play(Sfx.Merge, 0.8f, 1f);
             if (golden) Sfx.Play(Sfx.Coin, 0.5f, 0.8f);
-            SpawnFloater(pos + Vector2.up * (r + 0.4f), golden ? $"ЗОЛОТО {m.Value}!" : $"СЛИЯНИЕ ×2!", golden ? Art.Gold : Art.Red, 1f);
+            SpawnFloater(pos + Vector2.up * (r + 0.4f), golden ? $"ЗОЛОТО {m.Value}!" : $"{va} + {vb} = {m.Value}!", golden ? Art.Gold : Art.Red, firstMerge ? 1.4f : 1f);
+            if (firstMerge)
+            {
+                // Spotlight the first merge of the run so the rule reads even in a 30 s video.
+                _slowmo = 0.6f;
+                SpawnFloater(pos + Vector2.up * (r + 1.4f), "СЛИЯНИЕ!", Color.white, 1.1f);
+            }
             Vibrate();
         }
 
@@ -701,7 +759,7 @@ namespace MergeBlast
             Time.timeScale = 1f;
             _slowmo = _hitstop = 0f;
             State = GameState.Menu;
-            int bonus = LastWin ? 25 + 5 * CurrentWave : 0;
+            int bonus = LastWin ? 30 + 8 * CurrentWave : 0;
             int stars = !LastWin ? 0 : Merges == 0 ? 3 : Merges <= 2 ? 2 : 1;
             if (LastWin) Meta.Wave = CurrentWave + 1;
             int before = Meta.Coins;
